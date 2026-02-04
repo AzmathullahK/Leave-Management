@@ -1,0 +1,220 @@
+<div class="dashboard-container">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-circle">
+        <span *ngIf="displayUsername">{{ displayUsername[0] | uppercase }}</span>
+        <span class="material-icons" *ngIf="!displayUsername">person</span>
+      </div>
+      <h1 class="brand-title">{{ displayUsername || 'Employee' }}</h1>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-group">
+        <p class="nav-label">Leave Management</p>
+        <button [class.active]="activeTab === 'balance'" (click)="activeTab = 'balance'">
+          <span class="material-icons">account_balance_wallet</span> Leave Balance
+        </button>
+        <button [class.active]="activeTab === 'apply'" (click)="activeTab = 'apply'">
+          <span class="material-icons">add_circle</span> Apply Leave
+        </button>
+        <button [class.active]="activeTab === 'history'" (click)="activeTab = 'history'">
+          <span class="material-icons">history</span> My History
+        </button>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="logout-btn-alt" (click)="logout()">
+        <span class="material-icons">logout</span> Logout
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="content-header">
+      <div class="header-flex">
+        <div class="header-title">
+          <h2>{{ activeTab === 'balance' ? 'My Overview' : (activeTab === 'apply' ? 'Request Leave' : 'Leave History') }}</h2>
+          <p class="welcome-text">Hello, <strong>{{ displayUsername }}</strong>. Manage your time off here.</p>
+        </div>
+        <div class="header-date">
+          <span class="material-icons">calendar_today</span>
+          {{ todayDate | date:'fullDate' }}
+        </div>
+      </div>
+    </header>
+
+    <div class="content-body">
+      <section *ngIf="activeTab === 'balance'" class="fade-in">
+        <div class="balance-grid mb-4">
+          <div class="stat-card annual">
+            <div class="stat-content">
+              <p class="label">Annual Leave</p>
+              <h2 class="value">{{ balance?.annual || 0 }}</h2>
+            </div>
+            <span class="material-icons">event</span>
+          </div>
+          <div class="stat-card sick">
+            <div class="stat-content">
+              <p class="label">Sick Leave</p>
+              <h2 class="value">{{ balance?.sick || 0 }}</h2>
+            </div>
+            <span class="material-icons">health_and_safety</span>
+          </div>
+          <div class="stat-card casual">
+            <div class="stat-content">
+              <p class="label">Casual Leave</p>
+              <h2 class="value">{{ balance?.casual || 0 }}</h2>
+            </div>
+            <span class="material-icons">beach_access</span>
+          </div>
+        </div>
+
+        <div class="holiday-section-card mt-4">
+          <div class="section-header-pro">
+            <span class="material-icons">calendar_month</span>
+            <h4>2026 Public Holidays</h4>
+            <small class="text-muted">(Excluded from leave requests)</small>
+          </div>
+          <div class="holiday-grid">
+            <div class="holiday-pill" *ngFor="let holiday of publicHolidays">
+              <div class="h-icon-box"><span class="material-icons">celebration</span></div>
+              <div class="h-info">
+                <span class="h-date">{{ holiday.date | date:'dd MMM' }}</span>
+                <span class="h-name">{{ holiday.name }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section *ngIf="activeTab === 'apply'" class="fade-in">
+        <div class="form-container-pro small-form">
+          <div class="form-header-pro">
+            <span class="material-icons">edit_note</span>
+            <h4>New Application</h4>
+          </div>
+          <form [formGroup]="leaveForm" (ngSubmit)="onSubmitLeave()" class="pro-form">
+            <div class="mb-3">
+              <label class="pro-label">Leave Category</label>
+              <select class="pro-input" formControlName="type">
+                <option value="annual">Annual Leave</option>
+                <option value="sick">Sick Leave</option>
+                <option value="casual">Casual Leave</option>
+              </select>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="pro-label">Start Date</label>
+                <input type="date" class="pro-input" formControlName="startDate" [min]="minDate">
+              </div>
+              <div class="col-md-6">
+                <label class="pro-label">End Date</label>
+                <input type="date" class="pro-input" formControlName="endDate" [min]="minDate">
+              </div>
+            </div>
+
+            <div *ngIf="isPastDate" class="balance-warning-pro mb-3">
+              <span class="material-icons">history</span> Cannot select a past date.
+            </div>
+            <div *ngIf="leaveForm.value.startDate && leaveForm.value.endDate && leaveForm.value.startDate > leaveForm.value.endDate" class="balance-warning-pro mb-3">
+              <span class="material-icons">error_outline</span> End date is earlier than start date.
+            </div>
+            <div *ngIf="isOverlapping" class="balance-warning-pro mb-3 overlap-bg">
+              <span class="material-icons">event_busy</span> <strong>Conflict:</strong> Existing request found!
+            </div>
+            <div *ngIf="balance && requestedDays > (balance[leaveForm.value.type] - pendingCommittedDays)" class="balance-warning-pro mb-3">
+              <span class="material-icons">warning</span> <strong>Insufficient Balance!</strong>
+            </div>
+
+            <div *ngIf="requestedDays > 0" class="days-badge-pro mb-3">
+              <span class="material-icons">calculate</span> Total: <strong>{{ requestedDays }} working days</strong>
+            </div>
+
+            <div class="mb-4">
+              <label class="pro-label">Reason</label>
+              <textarea class="pro-input" formControlName="reason" rows="3" placeholder="Explain your reason..."></textarea>
+            </div>
+
+            <button type="submit" class="btn-submit-pro" [disabled]="leaveForm.invalid || isOverlapping || isPastDate || requestedDays > (balance[leaveForm.value.type] - pendingCommittedDays)">
+              Submit Leave Request
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <section *ngIf="activeTab === 'history'" class="fade-in">
+        <div class="pro-table-card">
+          <div class="table-header-alt">
+            <span class="material-icons text-primary">history</span>
+            <h4>Your Leave Records</h4>
+          </div>
+          <div class="table-responsive">
+            <table class="pro-table">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Timeline</th>
+                  <th>Status</th>
+                  <th>Manager Feedback</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let leave of leaves">
+                  <td><span class="type-pill">{{ leave.type | titlecase }}</span></td>
+                  <td>
+                    {{ leave.startDate | date:'dd MMM' }} ➔ {{ leave.endDate | date:'dd MMM' }}
+                    <small class="text-muted d-block">{{ calculateBusinessDays(leave.startDate, leave.endDate) }} Days</small>
+                  </td>
+                  <td><span class="status-chip-pro" [attr.data-status]="leave.status">{{ leave.status }}</span></td>
+                  <td>
+                    <span *ngIf="leave.status === 'pending'" class="text-muted italic">Awaiting review...</span>
+                    <div *ngIf="leave.status === 'rejected'" class="manager-note">{{ leave.rejectionReason }}</div>
+                    <span *ngIf="leave.status === 'approved' && !leave.rejectionReason" class="text-muted small">No remarks</span>
+                    <span *ngIf="leave.status === 'withdrawn'" class="text-muted small italic">Request Cancelled</span>
+                  </td>
+                  <td>
+                    <div *ngIf="leave.status === 'pending'; else processedBlock">
+                      <button (click)="onWithdraw(leave.id)" class="btn-withdraw">
+                        <span class="material-icons">close</span> Withdraw
+                      </button>
+                    </div>
+                    <ng-template #processedBlock>
+                      <div class="action-processed">
+                        <span class="material-icons">task_alt</span>
+                        <span>Processed</span>
+                      </div>
+                    </ng-template>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="custom-toast" [class.show]="toast.show" [class.toast-error]="toast.type === 'error'">
+    <div class="toast-content">
+      <span class="material-icons">{{ toast.type === 'success' ? 'check_circle' : 'error' }}</span>
+      <p>{{ toast.message }}</p>
+    </div>
+  </div>
+
+  <div class="modal-overlay" *ngIf="showWithdrawModal">
+    <div class="modal-card-custom">
+      <div class="modal-icon-circle">
+        <span class="material-icons">help_outline</span>
+      </div>
+      <h3>Confirm Withdrawal</h3>
+      <p>Are you sure you want to withdraw this pending leave request? This action cannot be undone.</p>
+      <div class="modal-actions">
+        <button class="btn-secondary" (click)="showWithdrawModal = false">Cancel</button>
+        <button class="btn-danger" (click)="confirmWithdraw()">Yes, Withdraw</button>
+      </div>
+    </div>
+  </div>
+</div>

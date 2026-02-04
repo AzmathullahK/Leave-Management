@@ -1,0 +1,303 @@
+<div class="dashboard-container">
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 2000;">
+    <div *ngFor="let t of toasts" class="toast show align-items-center text-white bg-{{t.type}} border-0 mb-2 fade-in">
+      <div class="d-flex">
+        <div class="toast-body">{{ t.message }}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" (click)="toasts.splice(toasts.indexOf(t), 1)"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay-custom" *ngIf="showApproveModal">
+    <div class="modal-card-pro fade-in">
+      <div class="modal-header-icon success">
+        <span class="material-icons">task_alt</span>
+      </div>
+      <h3>Confirm Approval</h3>
+      <p>Confirm leave for <strong>{{selectedRequest?.User?.username}}</strong>?</p>
+      
+      <div class="modal-info-box">
+        <span class="material-icons">event</span>
+        {{selectedRequest?.startDate | date:'dd MMM'}} - {{selectedRequest?.endDate | date:'dd MMM'}}
+      </div>
+
+      <div class="modal-footer-btns">
+        <button class="btn-modal-cancel" (click)="closeApproveModal()">Cancel</button>
+        <button class="btn-modal-confirm" (click)="confirmApprove()">Approve Now</button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-circle"><span class="material-icons">admin_panel_settings</span></div>
+      <h1 class="brand-title">{{ displayUsername || 'Admin' }}</h1>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-group">
+        <p class="nav-label">Management</p>
+        <button [class.active]="activeTab === 'analytics'" (click)="activeTab = 'analytics'">
+          <span class="material-icons">analytics</span> Company Analytics
+        </button>
+        <button [class.active]="activeTab === 'approvals'" (click)="activeTab = 'approvals'">
+          <span class="material-icons">verified_user</span> Pending Approvals
+        </button>
+        <button [class.active]="activeTab === 'directory'" (click)="activeTab = 'directory'">
+          <span class="material-icons">badge</span> Staff Directory
+        </button>
+      </div>
+      <div class="nav-group">
+        <p class="nav-label">Actions</p>
+        <button [class.active]="activeTab === 'register'" (click)="activeTab = 'register'">
+          <span class="material-icons">person_add</span> Register User
+        </button>
+        <button [class.active]="activeTab === 'policy'" (click)="activeTab = 'policy'">
+          <span class="material-icons">gavel</span> System Policy
+        </button>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="logout-btn-alt" (click)="logout()">
+        <span class="material-icons">logout</span> Logout
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="content-header">
+      <div class="header-flex">
+        <div class="header-title">
+          <h2>{{ activeTab === 'analytics' ? 'Dashboard Overview' : (activeTab === 'approvals' ? 'Leave Requests' : activeTab | titlecase) }}</h2>
+          <p class="welcome-text">Welcome back, <strong>{{ displayUsername }}</strong>.</p>
+        </div>
+        <div class="header-date">
+          <span class="material-icons">calendar_today</span> {{ todayDate | date:'fullDate' }}
+        </div>
+      </div>
+    </header>
+
+    <div class="content-body">
+      <section *ngIf="activeTab === 'analytics'" class="fade-in">
+        <div class="row g-4 mb-5">
+          <div class="col-md-4">
+            <div class="stat-card-new approved">
+              <div class="stat-icon"><span class="material-icons">verified</span></div>
+              <div class="stat-info">
+                <span class="label">Approved Month</span>
+                <h3 class="value">{{ analytics.approvedMonth }}</h3>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="stat-card-new pending" (click)="activeTab = 'approvals'" style="cursor: pointer;">
+              <div class="stat-icon"><span class="material-icons">hourglass_empty</span></div>
+              <div class="stat-info">
+                <span class="label">Pending Requests</span>
+                <h3 class="value">{{ analytics.pendingGlobal }}</h3>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="stat-card-new out">
+              <div class="stat-icon"><span class="material-icons">block</span></div>
+              <div class="stat-info">
+                <span class="label">Out Today</span>
+                <h3 class="value">{{ analytics.onLeaveToday }}</h3>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pro-table-card">
+          <div class="table-header-alt">
+            <span class="material-icons text-primary">history</span>
+            <h4>Recent Global Activity</h4>
+          </div>
+          <div class="table-responsive">
+            <table class="pro-table" *ngIf="globalActivity.length > 0; else noActivity">
+              <thead>
+                <tr><th>Employee</th><th>Leave Type</th><th>Timeline</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let activity of globalActivity">
+                  <td class="emp-name">{{ activity.User?.username }}</td>
+                  <td><span class="type-pill">{{ activity.type }}</span></td>
+                  <td class="timeline-text">{{ activity.startDate | date:'dd MMM' }} - {{ activity.endDate | date:'dd MMM' }}</td>
+                  <td><span class="status-chip-pro" [attr.data-status]="activity.status">{{ activity.status }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+            <ng-template #noActivity>
+              <div class="p-5 text-center text-muted">No recent activity found.</div>
+            </ng-template>
+          </div>
+        </div>
+      </section>
+
+      <section *ngIf="activeTab === 'approvals'" class="fade-in">
+        <div class="pro-table-card">
+          <div class="table-header-alt">
+            <span class="material-icons text-warning">pending_actions</span>
+            <h4>Leave Requests Awaiting Approval</h4>
+          </div>
+          <div class="table-responsive">
+            <table class="pro-table" *ngIf="allPending.length > 0; else noPending">
+              <thead>
+                <tr>
+                  <th>Requestor</th>
+                  <th>Leave Type</th>
+                  <th>Duration</th>
+                  <th>Reason</th>
+                  <th style="width: 250px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let req of allPending">
+                  <td>
+                    <div class="user-cell">
+                      <div class="user-avatar">{{ req.User?.username[0] }}</div>
+                      <div>
+                        <div class="emp-name">{{ req.User?.username }}</div>
+                        <div class="emp-id">Role: {{ req.User?.role }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td><span class="type-pill">{{ req.type }}</span></td>
+                  <td><div class="timeline-text">{{ req.startDate | date:'dd MMM' }} - {{ req.endDate | date:'dd MMM' }}</div></td>
+                  <td class="reason-text">"{{ req.reason }}"</td>
+                  <td>
+                    <div class="action-buttons" *ngIf="showRejectInput !== req.id">
+                      <button class="btn-action approve" (click)="openApproveModal(req)" title="Approve">
+                        <span class="material-icons">check_circle</span>
+                      </button>
+                      <button class="btn-action reject" (click)="openRejectModal(req)" title="Reject">
+                        <span class="material-icons">cancel</span>
+                      </button>
+                    </div>
+
+                    <div *ngIf="showRejectInput === req.id" class="rejection-box-pro fade-in">
+                      <textarea [(ngModel)]="rejectionRemarks" placeholder="Enter reason..." class="reject-area"></textarea>
+                      <div class="reject-btns">
+                        <button class="btn-reject-confirm" (click)="confirmReject(req.id)">Confirm</button>
+                        <button class="btn-reject-cancel" (click)="showRejectInput = null">Cancel</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <ng-template #noPending>
+              <div class="p-5 text-center">
+                <span class="material-icons" style="font-size: 48px; color: #cbd5e1;">auto_awesome</span>
+                <p class="mt-2 text-muted">All caught up! No pending requests.</p>
+              </div>
+            </ng-template>
+          </div>
+        </div>
+      </section>
+
+      <section *ngIf="activeTab === 'directory'" class="fade-in">
+        <div class="pro-table-card">
+          <div class="table-header-alt">
+            <span class="material-icons text-secondary">account_tree</span>
+            <h4>Staff Management</h4>
+          </div>
+          <div class="table-responsive">
+            <table class="pro-table">
+              <thead>
+                <tr><th>Employee Profile</th><th>Role</th><th>Reports To</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let emp of employees">
+                  <td>
+                    <div class="user-cell">
+                      <div class="user-avatar">{{ emp.username[0] }}</div>
+                      <div><div class="emp-name">{{ emp.username }}</div><div class="emp-id">EMP-0{{ emp.id }}</div></div>
+                    </div>
+                  </td>
+                  <td><span class="role-badge" [attr.data-role]="emp.role">{{ emp.role }}</span></td>
+                  <td>
+                    <select class="pro-select" [(ngModel)]="emp.managerId">
+                      <option [ngValue]="null">Direct Report</option>
+                      <option *ngFor="let m of managers" [value]="m.id">{{ m.username }}</option>
+                    </select>
+                  </td>
+                  <td><button class="btn-update-pro" (click)="updateMapping(emp)"><span class="material-icons">save</span> Save</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section *ngIf="activeTab === 'register'" class="fade-in">
+          <div class="form-container-pro">
+            <div class="form-header-pro">
+              <span class="material-icons">add_moderator</span>
+              <h4>Onboard New User</h4>
+            </div>
+            <form [formGroup]="registerForm" (ngSubmit)="onRegister()" class="pro-form">
+              <div class="row">
+                <div class="col-md-6 mb-3">
+                  <label class="pro-label">Username</label>
+                  <input type="text" class="pro-input" formControlName="username" placeholder="Enter username">
+                </div>
+                <div class="col-md-6 mb-3">
+                  <label class="pro-label">Temporary Password</label>
+                  <input type="password" class="pro-input" formControlName="password" placeholder="••••••••">
+                </div>
+              </div>
+              <div class="row">
+                <div class="col-md-6 mb-3">
+                  <label class="pro-label">Organization Role</label>
+                  <select class="pro-input" formControlName="role">
+                    <option value="employee">Employee</option>
+                    <option value="manager">Manager</option>
+                    <option value="hr">HR Admin</option>
+                  </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                  <label class="pro-label">Reporting Manager</label>
+                  <select class="pro-input" formControlName="managerId">
+                    <option [ngValue]="null">Direct Report to HR</option>
+                    <option *ngFor="let m of managers" [value]="m.id">{{ m.username }}</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="btn-submit-pro" [disabled]="registerForm.invalid">Register User</button>
+            </form>
+          </div>
+      </section>
+
+      <section *ngIf="activeTab === 'policy'" class="fade-in">
+        <div class="form-container-pro">
+          <div class="form-header-pro" style="background: #475569;">
+            <span class="material-icons">gavel</span>
+            <h4>Global Leave Policy</h4>
+          </div>
+          <div class="pro-form">
+            <p class="text-muted mb-4">Set the standard yearly allowance for all employees.</p>
+            <div class="policy-input-grid">
+              <div class="mb-3">
+                <label class="pro-label">Annual Leave (Days)</label>
+                <input type="number" class="pro-input" [(ngModel)]="policy['annual']">
+              </div>
+              <div class="mb-3">
+                <label class="pro-label">Sick Leave (Days)</label>
+                <input type="number" class="pro-input" [(ngModel)]="policy['sick']">
+              </div>
+              <div class="mb-3">
+                <label class="pro-label">Casual Leave (Days)</label>
+                <input type="number" class="pro-input" [(ngModel)]="policy['casual']">
+              </div>
+            </div>
+            <button class="btn-submit-pro mt-4" style="background: #475569;" (click)="savePolicy()">
+              Update Global Policy
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
